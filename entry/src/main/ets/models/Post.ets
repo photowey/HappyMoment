@@ -114,3 +114,48 @@ export class User {
     this.avatarUrl = user.avatarUrl;
   }
 }
+
+export class PostDataSource implements IDataSource {
+  private items: Post[] = []
+  private listeners: DataChangeListener[] = []
+  private generation: number = 0
+
+  totalCount(): number {
+    return this.items.length
+  }
+
+  getData(index: number): Post {
+    return this.items[index]
+  }
+
+  key(index: number): string {
+    return `${this.generation}:${index}`
+  }
+
+  registerDataChangeListener(listener: DataChangeListener): void {
+    if (this.listeners.indexOf(listener) === -1) {
+      this.listeners.push(listener)
+    }
+  }
+
+  unregisterDataChangeListener(listener: DataChangeListener): void {
+    const index: number = this.listeners.indexOf(listener)
+    if (index !== -1) {
+      this.listeners.splice(index, 1)
+    }
+  }
+
+  append(records: IPost[]): void {
+    records.forEach((record: IPost) => {
+      const index: number = this.items.length
+      this.items.push(new Post(record))
+      this.listeners.forEach((listener: DataChangeListener) => listener.onDataAdd(index))
+    })
+  }
+
+  reset(): void {
+    this.items = []
+    this.generation++
+    this.listeners.forEach((listener: DataChangeListener) => listener.onDataReloaded())
+  }
+}
