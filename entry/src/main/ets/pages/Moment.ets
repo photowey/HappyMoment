@@ -20,7 +20,7 @@ import { promptAction, router } from '@kit.ArkUI'
 import { ApiResponse, cancelLike, like, posts } from '../api/Api'
 import { StatBar } from '../component/Statistics'
 import { PAGE_MOMENT_REFRESH_EVENT, PAGE_SIZE_DEFAULT, TOKEN_NAME } from '../constants/HappyConstants'
-import { IPosts, Post } from '../models/Post'
+import { IPosts, Post, PostDataSource } from '../models/Post'
 import { convertMillisecondsToTime } from '../utils/DateUtils'
 
 @Component
@@ -29,22 +29,7 @@ export struct Moment {
   @StorageProp(TOKEN_NAME)
   @Watch("onTokenChanged")
   token: string = ''
-  @State
-  posts: Post[] = [
-  /*new Post({
-    id: 1,
-    postText: '既然选择远方，当不负青春，砥砺前行',
-    rightCount: 3,
-    answeredCount: 4,
-    timeUsed: 5747,
-    createTime: '2024-08-18 21:48:30',
-    likeCount: 1,
-    nickname: '138****8888',
-    avatarUrl: 'https://oss.aliyuncs.com/aliyun_id_photo_bucket/default_handsome.jpg',
-    isLike: false
-  })*/
-  ]
-  // ----------------------------------------------------------------
+  private posts: PostDataSource = new PostDataSource()
 
   @State
   page: number = 1
@@ -90,7 +75,7 @@ export struct Moment {
   }
 
   determineOnReachEnd(): boolean {
-    return this.posts.length < this.total
+    return this.posts.totalCount() < this.total
   }
 
   // ----------------------------------------------------------------
@@ -100,7 +85,7 @@ export struct Moment {
   }
 
   reset() {
-    this.posts = []
+    this.posts.reset()
     this.page = 1
     this.total = 0
   }
@@ -130,12 +115,9 @@ export struct Moment {
     })
     */
 
-    response.data.data.records.forEach(post => {
-      this.posts.push(new Post(post))
-    })
-
     this.total = response.data.data.total
     this.page++
+    this.posts.append(response.data.data.records)
   }
 
   // ----------------------------------------------------------------
@@ -173,11 +155,11 @@ export struct Moment {
   momentBuilder() {
     Stack() {
       List({ scroller: this.scroller }) {
-        ForEach(this.posts, (post: Post) => {
+        LazyForEach(this.posts, (post: Post) => {
           ListItem() {
             PostComp({ post: post })
           }
-        })
+        }, (post: Post, index: number): string => this.posts.key(index))
       }
       .width('100%')
       .height('100%')

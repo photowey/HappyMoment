@@ -17,7 +17,7 @@
 import { AxiosResponse } from '@ohos/axios';
 import { ApiResponse, myPosts } from '../api/Api';
 import { PAGE_SIZE_DEFAULT } from '../constants/HappyConstants';
-import { IPosts, Post } from '../models/Post';
+import { IPosts, Post, PostDataSource } from '../models/Post';
 import router from '@ohos.router';
 import promptAction from '@ohos.promptAction';
 import { convertMillisecondsToTime } from '../utils/DateUtils';
@@ -28,8 +28,9 @@ struct PostHistory {
 
   // ----------------------------------------------------------------
 
+  private posts: PostDataSource = new PostDataSource()
   @State
-  posts: Post[] = []
+  hasPosts: boolean = false
   @State
   page: number = 1
   @State
@@ -68,7 +69,8 @@ struct PostHistory {
   // ----------------------------------------------------------------
 
   reset() {
-    this.posts = []
+    this.posts.reset()
+    this.hasPosts = false
     this.page = 1
     this.total = 0
   }
@@ -83,12 +85,10 @@ struct PostHistory {
       size: PAGE_SIZE_DEFAULT,
     })
 
-    response.data.data.records.forEach(post => {
-      this.posts.push(new Post(post))
-    })
-
     this.total = response.data.data.total
     this.page++
+    this.posts.append(response.data.data.records)
+    this.hasPosts = this.posts.totalCount() > 0
   }
 
   build() {
@@ -120,7 +120,7 @@ struct PostHistory {
       if (this.isLoading) {
         this.loadingBuilder()
       } else {
-        if (this.posts.length > 0) {
+        if (this.hasPosts) {
           this.listBuilder()
         } else {
           this.emptyBuilder()
@@ -138,19 +138,19 @@ struct PostHistory {
   listBuilder() {
     Stack() {
       List({ scroller: this.scroller }) {
-        ForEach(this.posts, (post: Post) => {
+        LazyForEach(this.posts, (post: Post) => {
           ListItem() {
             this.postItemBuilder(post)
           }
           .width('100%')
-        })
+        }, (post: Post, index: number): string => this.posts.key(index))
       }
       .width('100%')
       .height('100%')
       .layoutWeight(1)
       .alignListItem(ListItemAlign.Center)
       .onReachEnd(() => {
-        if (this.posts.length < this.total) {
+        if (this.posts.totalCount() < this.total) {
           this.nextPosts(this.page)
         } else {
           promptAction.showToast({
